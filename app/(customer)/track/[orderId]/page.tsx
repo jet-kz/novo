@@ -11,6 +11,7 @@ import { DeliveryTracker } from "@/components/tracking/DeliveryTracker";
 import { optionsLabel } from "@/utils/options";
 import { EnableAlertsCard } from "@/components/notifications/EnableAlertsCard";
 import { saveGuestOrder } from "@/utils/guestOrders";
+import { refundNote } from "@/utils/orderStatus";
 
 const STEPS: { status: OrderStatus; label: string; hint: string }[] = [
   { status: "pending_merchant", label: "Order sent", hint: "Waiting for the store to accept" },
@@ -96,6 +97,12 @@ function TrackContent() {
         </h1>
       </div>
 
+      {refundNote(order) && (
+        <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl p-4">
+          {refundNote(order)}
+        </p>
+      )}
+
       {!cancelled && order.status !== "delivered" && (
         <EnableAlertsCard
           storageKey={`track-${order.id}`}
@@ -174,7 +181,7 @@ function TrackContent() {
         </div>
         <p className="text-xs text-slate-500">
           {order.paymentMethod === "card"
-            ? order.paymentStatus === "paid" ? "Paid online" : "Online payment"
+            ? { paid: "Paid online", refund_pending: "Paid online · refund on its way", refunded: "Paid online · refunded", partially_refunded: "Paid online · partly refunded" }[order.paymentStatus as string] || "Online payment"
             : order.paymentMethod === "cash" ? "Cash on delivery" : "Transfer on delivery"}
         </p>
         <p className="flex items-start gap-1.5 text-xs text-slate-500">

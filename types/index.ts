@@ -272,7 +272,8 @@ export interface Order {
   total: number;
   status: OrderStatus;
   paymentMethod: "card" | "cash" | "transfer";
-  paymentStatus: "paid" | "pending" | "failed";
+  /** refund_pending / refunded / partially_refunded: money is going (or went) back to the customer. */
+  paymentStatus: "paid" | "pending" | "failed" | "refund_pending" | "refunded" | "partially_refunded";
   riderId?: string;
   riderName?: string;
   riderPhone?: string;
@@ -411,6 +412,8 @@ export interface PayeeEarnings {
   earned: number;
   /** Riders: cash/transfer-on-delivery money they collected, which belongs to Novo. */
   cash_collected: number;
+  /** Customer refunds an admin charged to this merchant or rider (missing items, wrong order...). */
+  refunds?: number;
   settled: number;
   /** What Novo still owes them; negative means they owe Novo. */
   owed: number;

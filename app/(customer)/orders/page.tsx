@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { usePlatform } from "@/store/PlatformContext";
 import { OrderCard } from "@/components/cards/OrderCard";
-import { customerCanCancel } from "@/utils/orderStatus";
+import { customerCanCancel, refundNote } from "@/utils/orderStatus";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -244,6 +244,11 @@ function OrderTrackerContent() {
 
               {currentOrder.status === "cancelled" && (
                 <p className="text-sm font-bold text-rose-600">This order was cancelled.</p>
+              )}
+              {refundNote(currentOrder) && (
+                <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl p-3">
+                  {refundNote(currentOrder)}
+                </p>
               )}
 
               {customerCanCancel(currentOrder.status) && (

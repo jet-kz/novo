@@ -135,7 +135,7 @@ export default function AdminSettlementsPage() {
                     <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{p.name}</p>
                     <p className="text-xs text-slate-500">
                       Earned {naira(p.earnings.earned)}
-                      {p.payee_type === "rider" && p.earnings.cash_collected > 0 ? ` · cash collected ${naira(p.earnings.cash_collected)}` : ""} · settled {naira(p.earnings.settled)}
+                      {p.payee_type === "rider" && p.earnings.cash_collected > 0 ? ` · cash collected ${naira(p.earnings.cash_collected)}` : ""}{(p.earnings.refunds ?? 0) > 0 ? ` · refunds ${naira(p.earnings.refunds ?? 0)}` : ""} · settled {naira(p.earnings.settled)}
                     </p>
                     <p className={`text-xs font-semibold mt-0.5 flex items-center gap-1 ${acct ? acct.tone : "text-slate-400"}`}>
                       {p.account?.status === "active" ? <BadgeCheck className="w-3.5 h-3.5" /> : p.account ? <Clock className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}

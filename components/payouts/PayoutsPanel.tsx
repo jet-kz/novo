@@ -103,6 +103,7 @@ export function PayoutsPanel({ tone = "light" }: { tone?: "light" | "dark" }) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat card={card} muted={muted} label="Earned" value={naira(earnings.earned)} hint={`${earnings.orders} delivered order${earnings.orders === 1 ? "" : "s"}`} />
         {isRider && <Stat card={card} muted={muted} label="Cash you collected" value={naira(earnings.cash_collected)} hint="Belongs to Novo, deducted" />}
+        {(earnings.refunds ?? 0) > 0 && <Stat card={card} muted={muted} label="Customer refunds" value={naira(earnings.refunds ?? 0)} hint="Charged to you, deducted" />}
         <Stat card={card} muted={muted} label="Settled to you" value={naira(earnings.settled)} />
         <Stat
           card={card}

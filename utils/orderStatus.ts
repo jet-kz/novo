@@ -60,3 +60,19 @@ export function adminNextSteps(s: OrderStatus): OrderStatus[] {
   if (s === "picked_up" || s === "out_for_delivery") return ["delivered"];
   return [];
 }
+
+/** Customer-facing line about money going back to them, or null when there's nothing to say. */
+export function refundNote(order: { status: OrderStatus; paymentMethod: string; paymentStatus: string }): string | null {
+  switch (order.paymentStatus) {
+    case "refund_pending":
+      return "Your refund is on its way. Card refunds usually reach you in 5 to 7 working days.";
+    case "refunded":
+      return "You've been refunded to the card or account you paid with.";
+    case "partially_refunded":
+      return "Part of your payment has been refunded.";
+  }
+  if (order.status === "cancelled" && order.paymentMethod === "card" && order.paymentStatus === "paid") {
+    return "We're sorting out your refund and will email you once it's on its way.";
+  }
+  return null;
+}

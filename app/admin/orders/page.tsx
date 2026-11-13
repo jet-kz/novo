@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/Input";
 import { LiveOrderMap } from "@/components/map/LiveOrderMap";
 import { adminNextSteps, statusLabel } from "@/utils/orderStatus";
 import { OrderStatus } from "@/types";
+import { RefundForm, RefundSummary } from "@/components/admin/RefundForm";
 
 const VIEWS: [string, string][] = [
   ["attention", "Needs attention"],
@@ -26,6 +27,15 @@ const PAGE = 50;
 const naira = (n: number) => `₦${Math.round(n || 0).toLocaleString()}`;
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
 const PAY: Record<string, string> = { card: "Paid online", cash: "Cash on delivery", transfer: "Transfer on delivery" };
+const PAY_STATE: Record<string, string> = {
+  pending: "unpaid",
+  failed: "payment failed",
+  refund_pending: "refund on its way",
+  refunded: "refunded",
+  partially_refunded: "partly refunded",
+};
+const REFUND_STATE: Record<string, string> = { processing: "on its way", succeeded: "done", failed: "failed" };
+const WHO: Record<string, string> = { platform: "Novo pays", merchant: "merchant pays", rider: "rider pays" };
 
 function OrdersContent() {
   const router = useRouter();
@@ -125,7 +135,7 @@ function OrdersContent() {
                       <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                         {o.customerName}{o.isGuest ? " (guest)" : ""} → {o.storeName || "—"}
                       </p>
-                      <p className="text-xs text-slate-500 truncate">{when(o.createdAt)} · {PAY[o.paymentMethod] || o.paymentMethod}{o.paymentMethod === "card" && o.paymentStatus !== "paid" ? " (unpaid)" : ""}</p>
+                      <p className="text-xs text-slate-500 truncate">{when(o.createdAt)} · {PAY[o.paymentMethod] || o.paymentMethod}{o.paymentStatus !== "paid" && (o.paymentMethod === "card" || o.paymentStatus !== "pending") ? ` (${PAY_STATE[o.paymentStatus] || o.paymentStatus})` : ""}</p>
                     </div>
                     <div className="flex items-center gap-3 sm:justify-end">
                       <StatusBadge status={o.status} />
@@ -158,8 +168,6 @@ function OrderDrawer({ orderId, onClose, onChanged }: { orderId: string; onClose
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
   const [refunding, setRefunding] = useState(false);
-  const [refundRef, setRefundRef] = useState("");
-  const [refundNote, setRefundNote] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -190,6 +198,8 @@ function OrderDrawer({ orderId, onClose, onChanged }: { orderId: string; onClose
   const o = raw ? apiService.normalizeOrder(raw) : null;
   const steps = o ? adminNextSteps(o.status).filter((s) => s !== "cancelled") : [];
   const canCancel = o ? adminNextSteps(o.status).includes("cancelled") : false;
+  const money: RefundSummary | undefined = raw?.refund_summary;
+  const canRefund = !!money && (money.charges.some((c) => c.refundable > 0) || money.paid - money.refunded - money.refund_pending > 0);
 
   return (
     <Modal isOpen onClose={onClose} title={`Order ${orderId}`} subtitle={o ? when(o.createdAt) : undefined} maxWidth="2xl">
@@ -209,7 +219,13 @@ function OrderDrawer({ orderId, onClose, onChanged }: { orderId: string; onClose
           </div>
 
           {/* Actions */}
-          {(steps.length > 0 || canCancel || raw.needs_refund) && (
+          {!!money?.attention?.length && (
+            <ul className="rounded-xl bg-rose-50 dark:bg-rose-950/30 p-3 text-xs font-semibold text-rose-700 dark:text-rose-300 flex flex-col gap-1">
+              {money.attention.map((a) => <li key={a}>• {a}</li>)}
+            </ul>
+          )}
+
+          {(steps.length > 0 || canCancel || canRefund) && (
             <div className="flex flex-wrap gap-2">
               {steps.map((s: OrderStatus) => (
                 <Button key={s} size="sm" variant="primary" disabled={busy} onClick={() => act(() => apiService.updateOrderStatus(o.id, s))}>
@@ -219,8 +235,8 @@ function OrderDrawer({ orderId, onClose, onChanged }: { orderId: string; onClose
               {canCancel && (
                 <Button size="sm" variant="danger" disabled={busy} onClick={() => setCancelling(true)}>Cancel order</Button>
               )}
-              {raw.needs_refund && (
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => setRefunding(true)}>Record refund</Button>
+              {canRefund && (
+                <Button size="sm" variant={raw.needs_refund ? "danger" : "secondary"} disabled={busy} onClick={() => setRefunding(true)}>Refund</Button>
               )}
             </div>
           )}
@@ -238,28 +254,21 @@ function OrderDrawer({ orderId, onClose, onChanged }: { orderId: string; onClose
                 <Button type="submit" size="sm" variant="danger" disabled={busy}>Cancel order</Button>
                 <Button type="button" size="sm" variant="ghost" onClick={() => setCancelling(false)}>Keep it</Button>
               </div>
-              {o.paymentStatus === "paid" && <p className="text-xs text-rose-700">This order was paid online. After cancelling, refund it in Bachs and record it here.</p>}
+              {o.paymentStatus === "paid" && o.paymentMethod === "card" && <p className="text-xs text-rose-700">This order was paid online. Cancelling refunds the customer in full automatically.</p>}
             </form>
           )}
 
-          {refunding && (
-            <form
-              className="rounded-xl bg-slate-50 dark:bg-slate-800 p-3 flex flex-col gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                act(() => apiService.recordRefund(o.id, refundRef, refundNote)).then(() => setRefunding(false));
+          {refunding && money && (
+            <RefundForm
+              orderId={o.id}
+              orderStatus={o.status}
+              summary={money}
+              onDone={() => {
+                load();
+                onChanged();
               }}
-            >
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                Refund {naira(o.total)} in the Bachs dashboard (or by bank transfer), then record it here so the books match.
-              </p>
-              <Input label="Refund reference" value={refundRef} onChange={(e) => setRefundRef(e.target.value)} placeholder="Bachs refund ID or bank reference" required />
-              <Input label="Note (optional)" value={refundNote} onChange={(e) => setRefundNote(e.target.value)} />
-              <div className="flex gap-2">
-                <Button type="submit" size="sm" variant="primary" disabled={busy || !refundRef.trim()}>Save refund</Button>
-                <Button type="button" size="sm" variant="ghost" onClick={() => setRefunding(false)}>Cancel</Button>
-              </div>
-            </form>
+              onCancel={() => setRefunding(false)}
+            />
           )}
 
           {o.status !== "delivered" && o.status !== "cancelled" && <LiveOrderMap order={o} className="h-52" />}
@@ -321,18 +330,28 @@ function OrderDrawer({ orderId, onClose, onChanged }: { orderId: string; onClose
           </Card>
 
           {(raw.transactions.length > 0 || raw.refunds.length > 0) && (
-            <Card title="Payments">
-              <ul className="flex flex-col gap-1 text-xs">
+            <Card title="Payments & refunds">
+              <ul className="flex flex-col gap-1.5 text-xs">
                 {raw.transactions.map((t: any) => (
-                  <li key={t.id} className="flex justify-between">
-                    <span>{t.provider} {t.txn_type} · {t.status} · <span className="font-mono">{t.provider_reference}</span></span>
-                    <span className="font-bold">{naira(t.amount)}</span>
+                  <li key={t.id} className="flex justify-between gap-3">
+                    <span className="min-w-0">
+                      {t.provider} {t.status === "success" ? "payment" : t.status === "duplicate" ? "second payment" : t.status === "underpaid" ? "short payment" : `${t.txn_type} · ${t.status}`}
+                      {t.provider_metadata?.overpaid_by ? <span className="text-amber-600"> · overpaid {naira(t.provider_metadata.overpaid_by)}</span> : null}
+                      <span className="block font-mono text-slate-400 truncate">{t.provider_reference}</span>
+                    </span>
+                    <span className="font-bold shrink-0">{naira(t.amount)}</span>
                   </li>
                 ))}
                 {raw.refunds.map((r: any) => (
-                  <li key={r.id} className="flex justify-between text-rose-600">
-                    <span>Refund · {r.status} · {r.reason}</span>
-                    <span className="font-bold">−{naira(r.amount)}</span>
+                  <li key={r.id} className={`flex justify-between gap-3 ${r.status === "failed" ? "text-slate-400" : "text-rose-600"}`}>
+                    <span className="min-w-0">
+                      Refund {r.method === "manual" ? "(bank transfer)" : "(Bachs)"} · <strong>{REFUND_STATE[r.status] || r.status}</strong>
+                      {r.bearer ? ` · ${WHO[r.bearer] || r.bearer}` : ""} · {when(r.created_at)}
+                      {r.reason && <span className="block">{r.reason}</span>}
+                      {r.status === "failed" && r.failure_reason && <span className="block text-rose-600">{r.failure_reason}</span>}
+                      {r.reference && <span className="block font-mono text-slate-400 truncate">{r.reference}</span>}
+                    </span>
+                    <span className={`font-bold shrink-0 ${r.status === "failed" ? "line-through" : ""}`}>−{naira(r.amount)}</span>
                   </li>
                 ))}
               </ul>

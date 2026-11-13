@@ -501,7 +501,9 @@ export const apiService = {
       total: Number(raw.total ?? raw.total_amount) || 0,
       status,
       paymentMethod: raw.payment_method || raw.paymentMethod || "card",
-      paymentStatus: raw.payment_status === "paid" || raw.paymentStatus === "paid" ? "paid" : raw.payment_status === "failed" ? "failed" : "pending",
+      paymentStatus: (["paid", "failed", "refund_pending", "refunded", "partially_refunded"].includes(raw.payment_status ?? raw.paymentStatus)
+        ? raw.payment_status ?? raw.paymentStatus
+        : "pending") as Order["paymentStatus"],
       pickupCode: raw.pickup_code || raw.pickupCode,
       deliveryCode: raw.delivery_code || raw.deliveryCode,
       etaMinutes: raw.eta_minutes != null ? Number(raw.eta_minutes) : undefined,
@@ -747,8 +749,14 @@ export const apiService = {
       "Could not load orders"
     ),
   adminOrder: (id: string) => request<any>(`/admin/orders/${encodeURIComponent(id)}`, {}, "Could not load order"),
-  recordRefund: (id: string, reference: string, note?: string) =>
-    request<any>(`/admin/orders/${encodeURIComponent(id)}/refund`, { method: "POST", body: JSON.stringify({ reference, note }) }, "Could not record refund"),
+  /** method "bachs" sends the money back through Bachs; "manual" records a bank transfer an admin already made. */
+  refundOrder: (
+    id: string,
+    body: { method: "bachs" | "manual"; reason: string; bearer: string; amount?: number; charge_reference?: string; note?: string; reference?: string }
+  ) =>
+    request<any>(`/admin/orders/${encodeURIComponent(id)}/refund`, { method: "POST", body: JSON.stringify(body) }, "Could not refund"),
+  refundOptions: () =>
+    request<{ reasons: { value: string; label: string }[]; bearers: { value: string; label: string }[] }>("/admin/refund-options", {}, "Could not load refund options"),
   adminMerchants: () => request<any[]>("/admin/merchants", {}, "Could not load merchants"),
   adminPayments: (offset = 0) => request<any>(`/admin/payments?offset=${offset}`, {}, "Could not load payments"),
   adminActivity: (offset = 0) => request<any>(`/admin/activity?offset=${offset}`, {}, "Could not load activity"),
