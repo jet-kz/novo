@@ -11,8 +11,8 @@ const POLL_MS = 3000;
 const MAX_POLLS = 10;
 
 /**
- * Handles landing back from Bachs (?paid=1&checkout_id=... or ?payment=cancelled).
- * Bachs' webhook is what actually marks the order paid, so we poll briefly for it.
+ * Handles landing back from the payment page (?paid=1, plus checkout_id from Bachs, or ?payment=cancelled).
+ * The server asks the provider (and its webhook also marks the order paid), so we poll briefly.
  * Clears the cart once the order that was being paid for is confirmed.
  */
 export function usePaymentReturn(
@@ -35,7 +35,7 @@ export function usePaymentReturn(
     const tick = async () => {
       polls += 1;
       try {
-        const res = await apiService.confirmBachsCheckout({ order_id: orderId, checkout_id: checkoutId, guest_token: guestToken });
+        const res = await apiService.confirmCheckout({ order_id: orderId, checkout_id: checkoutId, guest_token: guestToken });
         if (stopped) return;
         if (res.payment_status === "paid") {
           setState("paid");

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { apiService } from "@/services/api";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -13,7 +13,7 @@ export interface RefundCharge {
   amount: number;
   overpaid_by: number;
   refunded: number;
-  refundable_via_bachs: boolean;
+  refundable_online: boolean;
   refundable: number;
 }
 
@@ -52,8 +52,8 @@ function defaultReason(charge: RefundCharge | undefined, orderStatus: string): s
 }
 
 /**
- * Refund a payment on an order: back through Bachs (cards), or record a bank transfer the admin made
- * (bank-transfer payments, cash orders, or when Bachs refuses).
+ * Refund a payment on an order: back through the provider that took it (Monnify or Bachs), or record a
+ * bank transfer the admin made (cash orders, or when the provider refuses).
  */
 export function RefundForm({
   orderId,
@@ -73,7 +73,7 @@ export function RefundForm({
     open.find((c) => c.status !== "success" && c.refunded === 0) || open.find((c) => c.status === "success") || open[0];
   const [chargeRef, setChargeRef] = useState(firstPick?.reference || "");
   const charge = open.find((c) => c.reference === chargeRef);
-  const [method, setMethod] = useState<"bachs" | "manual">(firstPick?.refundable_via_bachs ? "bachs" : "manual");
+  const [method, setMethod] = useState<"online" | "manual">(firstPick?.refundable_online ? "online" : "manual");
   const [full, setFull] = useState(!(firstPick && firstPick.overpaid_by > 0 && firstPick.status === "success"));
   const [amount, setAmount] = useState(firstPick && firstPick.overpaid_by > 0 ? String(firstPick.overpaid_by) : "");
   const [reason, setReason] = useState(defaultReason(firstPick, orderStatus));
@@ -90,21 +90,21 @@ export function RefundForm({
 
   // No online payment at all (cash / transfer on delivery): only a manual refund makes sense.
   const max = charge ? charge.refundable : summary.paid - summary.refunded - summary.refund_pending;
-  const viaBachs = method === "bachs" && !!charge?.refundable_via_bachs;
+  const online = method === "online" && !!charge?.refundable_online;
   const value = full ? max : Number(amount);
-  const valid = value > 0 && value <= max + 0.005 && (method === "bachs" ? viaBachs : reference.trim().length > 0);
+  const valid = value > 0 && value <= max + 0.005 && (method === "online" ? online : reference.trim().length > 0);
 
   const pickCharge = (ref: string) => {
     setChargeRef(ref);
     const c = open.find((x) => x.reference === ref);
-    setMethod(c?.refundable_via_bachs ? "bachs" : "manual");
+    setMethod(c?.refundable_online ? "online" : "manual");
     setReason(defaultReason(c, orderStatus));
   };
 
-  const warning = useMemo(() => {
-    if (!viaBachs || full) return null;
-    return "Bachs allows one refund per payment. After this partial refund, any more for this payment must be sent by bank transfer.";
-  }, [viaBachs, full]);
+  const warning =
+    online && !full && charge?.provider === "bachs"
+      ? "Bachs allows one refund per payment. After this partial refund, any more for this payment must be sent by bank transfer."
+      : null;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,16 +112,16 @@ export function RefundForm({
     setError(null);
     try {
       const res = await apiService.refundOrder(orderId, {
-        method: viaBachs ? "bachs" : "manual",
+        method: online ? "online" : "manual",
         reason,
         bearer,
         note: note.trim() || undefined,
         amount: full ? undefined : Number(amount),
         charge_reference: charge?.reference,
-        reference: viaBachs ? undefined : reference.trim(),
+        reference: online ? undefined : reference.trim(),
       });
       if (res?.last_refund?.status === "failed") {
-        setError(res.last_refund.failure_reason || "Bachs refused the refund.");
+        setError(res.last_refund.failure_reason || "The payment provider refused the refund.");
         onDone();
         return;
       }
@@ -163,25 +163,25 @@ export function RefundForm({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <button
             type="button"
-            disabled={!charge?.refundable_via_bachs}
-            onClick={() => setMethod("bachs")}
-            className={`text-left rounded-xl p-2.5 ${viaBachs ? "bg-[#087F5B] text-white" : "bg-white dark:bg-slate-900"} disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer`}
+            disabled={!charge?.refundable_online}
+            onClick={() => setMethod("online")}
+            className={`text-left rounded-xl p-2.5 ${online ? "bg-[#087F5B] text-white" : "bg-white dark:bg-slate-900"} disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer`}
           >
-            <span className="block font-bold">Refund through Bachs</span>
-            <span className="block font-normal opacity-80">Back to the customer&apos;s card or wallet</span>
+            <span className="block font-bold">Refund online</span>
+            <span className="block font-normal opacity-80">Back to the card or account the customer paid with</span>
           </button>
           <button
             type="button"
             onClick={() => setMethod("manual")}
-            className={`text-left rounded-xl p-2.5 ${!viaBachs ? "bg-[#087F5B] text-white" : "bg-white dark:bg-slate-900"} cursor-pointer`}
+            className={`text-left rounded-xl p-2.5 ${!online ? "bg-[#087F5B] text-white" : "bg-white dark:bg-slate-900"} cursor-pointer`}
           >
             <span className="block font-bold">I sent it by bank transfer</span>
             <span className="block font-normal opacity-80">Record a transfer you already made</span>
           </button>
         </div>
-        {charge && !charge.refundable_via_bachs && (
+        {charge && !charge.refundable_online && (
           <span className="font-normal text-amber-700 dark:text-amber-300">
-            Bachs can&apos;t refund this payment (bank transfer, or it already has a refund). Send the money from the bank, then record it here.
+            This payment can&apos;t be refunded online (or its online refund is used up). Send the money from the bank, then record it here.
           </span>
         )}
       </div>
@@ -228,7 +228,7 @@ export function RefundForm({
         </label>
       </div>
 
-      {!viaBachs && (
+      {!online && (
         <Input label="Bank transfer reference" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="From your bank app or receipt" required />
       )}
       <Input label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Jollof rice was missing" />
@@ -237,7 +237,7 @@ export function RefundForm({
 
       <div className="flex gap-2">
         <Button type="submit" size="sm" variant="primary" disabled={busy || !valid}>
-          {viaBachs ? `Refund ${naira(value || 0)}` : `Record ${naira(value || 0)} refund`}
+          {online ? `Refund ${naira(value || 0)}` : `Record ${naira(value || 0)} refund`}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
       </div>

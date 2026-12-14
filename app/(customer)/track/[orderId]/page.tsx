@@ -56,7 +56,7 @@ function TrackContent() {
   const payNow = async () => {
     setBusy(true);
     try {
-      const session = await apiService.startBachsCheckout({ order_id: orderId, guest_token: token });
+      const session = await apiService.startCheckout({ order_id: orderId, guest_token: token });
       window.location.href = session.checkout_url;
     } catch (e: any) {
       setError(e.message);

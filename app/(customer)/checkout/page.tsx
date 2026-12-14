@@ -176,7 +176,7 @@ export default function CheckoutPage() {
                   </div>
                   {checkout.paymentMethod === "card" && (
                     <p className="flex items-center gap-1.5 text-[11px]">
-                      <Info className="w-3.5 h-3.5" /> You&apos;ll pay securely on Bachs, then come straight back here.
+                      <Info className="w-3.5 h-3.5" /> You&apos;ll pay securely by card, bank transfer or USSD, then come straight back here.
                     </p>
                   )}
                 </div>

@@ -345,7 +345,7 @@ function OrderDrawer({ orderId, onClose, onChanged }: { orderId: string; onClose
                 {raw.refunds.map((r: any) => (
                   <li key={r.id} className={`flex justify-between gap-3 ${r.status === "failed" ? "text-slate-400" : "text-rose-600"}`}>
                     <span className="min-w-0">
-                      Refund {r.method === "manual" ? "(bank transfer)" : "(Bachs)"} · <strong>{REFUND_STATE[r.status] || r.status}</strong>
+                      Refund {r.method === "manual" ? "(bank transfer)" : `(${r.method === "monnify" ? "Monnify" : r.method === "wittypay" ? "WittyPay" : "Bachs"})`} · <strong>{REFUND_STATE[r.status] || r.status}</strong>
                       {r.bearer ? ` · ${WHO[r.bearer] || r.bearer}` : ""} · {when(r.created_at)}
                       {r.reason && <span className="block">{r.reason}</span>}
                       {r.status === "failed" && r.failure_reason && <span className="block text-rose-600">{r.failure_reason}</span>}

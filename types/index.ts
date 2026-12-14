@@ -427,6 +427,8 @@ export interface PayoutAccountView {
   bank_name?: string | null;
   account_last4?: string | null;
   account_name?: string | null;
+  /** Monnify: we have the full account number, so payouts can go straight to the bank. */
+  direct_ready?: boolean;
 }
 
 export interface SettlementRow {
@@ -434,7 +436,7 @@ export interface SettlementRow {
   payee_type: "merchant" | "rider";
   payee_id: string;
   amount: number;
-  status: "processing" | "paid" | "failed";
+  status: "processing" | "awaiting_otp" | "paid" | "failed";
   failure_reason?: string | null;
   note?: string | null;
   created_at: string;
@@ -450,6 +452,8 @@ export interface WithdrawalRow {
 
 export interface MyPayouts {
   payee_type: "merchant" | "rider";
+  /** "wittypay" / "monnify": Novo pays straight to the bank account (no verification, no withdrawals). */
+  provider?: "wittypay" | "monnify" | "bachs";
   earnings: PayeeEarnings;
   account: PayoutAccountView | null;
   /** Settled money sitting in their Bachs account, ready to withdraw. */
@@ -459,6 +463,9 @@ export interface MyPayouts {
 }
 
 export interface PayoutsOverview {
+  provider?: "wittypay" | "monnify" | "bachs";
+  /** Payouts can be sent (provider keys and, for Monnify, the wallet account are set). */
+  configured?: boolean;
   bachs_configured: boolean;
   available_balance: number | null;
   payees: { payee_type: "merchant" | "rider"; payee_id: string; name: string; earnings: PayeeEarnings; account: PayoutAccountView | null }[];

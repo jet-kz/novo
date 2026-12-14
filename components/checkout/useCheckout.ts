@@ -12,7 +12,7 @@ import { guestTrackingPath, saveGuestOrder } from "@/utils/guestOrders";
 export type PaymentMethod = "card" | "cash" | "transfer";
 
 
-/** Set before redirecting to Bachs so the cart is cleared only once payment succeeds. */
+/** Set before redirecting to the payment page so the cart is cleared only once payment succeeds. */
 export const PENDING_PAYMENT_KEY = "novo_pending_payment";
 
 const phoneDigits = (v: string) => v.replace(/\D/g, "");
@@ -21,7 +21,7 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 /**
  * One checkout flow for desktop and mobile, for signed-in customers and guests. The server quote
  * is what we show, and the created order's total is what we charge — the browser never decides
- * the price. Card payments go through Bachs hosted checkout (redirect), confirmed by webhook.
+ * the price. Online payments go through the provider's hosted checkout (redirect), confirmed by webhook.
  */
 export function useCheckout() {
   const router = useRouter();
@@ -149,7 +149,7 @@ export function useCheckout() {
 
     if (paymentMethod === "card") {
       try {
-        const session = await apiService.startBachsCheckout({ order_id: order.id, guest_token: guestToken });
+        const session = await apiService.startCheckout({ order_id: order.id, guest_token: guestToken });
         try {
           localStorage.setItem(PENDING_PAYMENT_KEY, JSON.stringify({ orderId: order.id, guestToken }));
         } catch {}

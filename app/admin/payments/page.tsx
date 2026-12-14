@@ -5,6 +5,12 @@ import Link from "next/link";
 import { ExternalLink, Loader2, Undo2 } from "lucide-react";
 import { apiService } from "@/services/api";
 
+const PROVIDER_LINKS: Record<string, { name: string; url: string }> = {
+  wittypay: { name: "WittyPay", url: "https://wittypay.co/login.php" },
+  monnify: { name: "Monnify", url: "https://app.monnify.com" },
+  bachs: { name: "Bachs", url: "https://bachs.io" },
+};
+
 const naira = (n: number) => `₦${(Math.round((n || 0) * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
 
@@ -44,11 +50,14 @@ export default function AdminPaymentsPage() {
   return (
     <div className="flex flex-col gap-6 w-full max-w-6xl">
       <p className="text-sm text-slate-500">
-        Online payments arrive in Novo&apos;s Bachs account. Refunds are made in the{" "}
-        <a href="https://dashboard.bachs.io" target="_blank" rel="noreferrer" className="font-semibold text-[#087F5B] inline-flex items-center gap-0.5">
-          Bachs dashboard <ExternalLink className="w-3 h-3" />
-        </a>{" "}
-        and recorded here on the order.
+        Online payments arrive in Novo&apos;s{" "}
+        <a href={PROVIDER_LINKS[data.provider]?.url || PROVIDER_LINKS.monnify.url} target="_blank" rel="noreferrer" className="font-semibold text-[#087F5B] inline-flex items-center gap-0.5">
+          {(PROVIDER_LINKS[data.provider] || PROVIDER_LINKS.monnify).name} account <ExternalLink className="w-3 h-3" />
+        </a>
+        .{" "}
+        {data.provider === "wittypay"
+          ? "WittyPay can't refund online: when a paid order is cancelled it shows as needing a refund. Send the money by bank transfer, then open the order, press Refund and record it."
+          : "Cancelled paid orders are refunded automatically; for anything else, open the order and press Refund."}
       </p>
 
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">

@@ -8,9 +8,10 @@ import { MyPayouts } from "@/types";
 const naira = (n: number) => `₦${(Math.round(n * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 /**
-  * Earnings + payouts for a merchant or rider. Money flow: Novo collects payments -> admin settles
-    * what's owed into the payee's Bachs payout account -> the payee withdraws to their bank.
-      */
+ * Earnings + payouts for a merchant or rider. Money flow: Novo collects payments -> an admin settles
+ * what's owed. With WittyPay or Monnify it goes straight to the payee's bank; with Bachs it lands in their Bachs
+ * payout account and they withdraw it.
+ */
 export function PayoutsPanel({ tone = "light" }: { tone?: "light" | "dark" }) {
   const dark = tone === "dark";
   const card = dark ? "bg-slate-900 text-white" : "bg-slate-50 dark:bg-slate-900/70 text-slate-900 dark:text-white";
@@ -40,7 +41,7 @@ export function PayoutsPanel({ tone = "light" }: { tone?: "light" | "dark" }) {
   useEffect(() => {
     load();
     if (new URLSearchParams(window.location.search).get("verification") === "done") {
-      setNotice("Thanks — Bachs is checking your details. This page updates once they're done.");
+      setNotice("Thanks. Your details are being checked; this page updates once that's done.");
     }
   }, [load]);
 
@@ -65,13 +66,17 @@ export function PayoutsPanel({ tone = "light" }: { tone?: "light" | "dark" }) {
     }
   };
 
+  // WittyPay and Monnify pay straight to the bank; Bachs goes through a payout account and a withdrawal.
+  const direct = !!data && data.provider !== "bachs" && !!data.provider;
+
   const saveBank = (e: React.FormEvent) => {
     e.preventDefault();
     const bank = banks.find((b) => b.code === form.bank_code);
     run(async () => {
-      await apiService.savePayoutAccount({ ...form, bank_name: bank?.name || "" });
+      const saved = await apiService.savePayoutAccount({ ...form, bank_name: bank?.name || "" });
       setEditing(false);
-    }, "Bank details saved.");
+      if (direct && saved?.account_name) setNotice(`Saved. We'll pay ${saved.account_name}.`);
+    }, direct ? undefined : "Bank details saved.");
   };
 
   const verify = async () => {
@@ -91,7 +96,7 @@ export function PayoutsPanel({ tone = "light" }: { tone?: "light" | "dark" }) {
 
   const { earnings, account } = data;
   const isRider = data.payee_type === "rider";
-  const showForm = editing || !account;
+  const showForm = editing || !account || (direct && !account.direct_ready);
   const withdrawable = data.withdrawable ?? 0;
 
   return (
@@ -112,11 +117,11 @@ export function PayoutsPanel({ tone = "light" }: { tone?: "light" | "dark" }) {
           value={naira(Math.abs(earnings.owed))}
           accent={earnings.owed < 0 ? "text-rose-500" : "text-emerald-500"}
         />
-        {!isRider && <Stat card={card} muted={muted} label="Ready to withdraw" value={naira(withdrawable)} accent="text-emerald-500" />}
+        {!isRider && !direct && <Stat card={card} muted={muted} label="Ready to withdraw" value={naira(withdrawable)} accent="text-emerald-500" />}
       </div>
 
       {/* Withdraw */}
-      {account?.payouts_enabled && (
+      {account?.payouts_enabled && !direct && (
         <div className={`rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4 ${card}`}>
           <div className="flex-1">
             <p className={`text-sm ${muted}`}>Ready to withdraw</p>
@@ -165,7 +170,9 @@ export function PayoutsPanel({ tone = "light" }: { tone?: "light" | "dark" }) {
             <p className="text-sm">
               {account.account_name} · {account.bank_name} ••••{account.account_last4}
             </p>
-            {account.status === "active" ? (
+            {direct ? (
+              <p className="text-xs font-semibold text-emerald-500 flex items-center gap-1.5"><BadgeCheck className="w-4 h-4" /> Name confirmed with your bank. Novo pays straight into this account.</p>
+            ) : account.status === "active" ? (
               <p className="text-xs font-semibold text-emerald-500 flex items-center gap-1.5"><BadgeCheck className="w-4 h-4" /> Verified by Bachs</p>
             ) : account.status === "incomplete" ? (
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -185,7 +192,12 @@ export function PayoutsPanel({ tone = "light" }: { tone?: "light" | "dark" }) {
         {showForm && (
           <form onSubmit={saveBank} className="flex flex-col gap-3">
             <p className={`text-xs ${muted}`}>
-              We pay you through Bachs, our payment partner. The account must be in your name{isRider ? "" : " or your business's name"}.
+              {direct
+                ? account && !account.direct_ready
+                  ? "We've changed how we pay you: re-enter your bank details once and your earnings will go straight to your account."
+                  : "Novo sends your earnings straight to this account. We check the account name with your bank."
+                : "We pay you through Bachs, our payment partner."}{" "}
+              The account must be in your name{isRider ? "" : " or your business's name"}.
             </p>
             <select
               value={form.bank_code}
@@ -208,23 +220,27 @@ export function PayoutsPanel({ tone = "light" }: { tone?: "light" | "dark" }) {
               className={field}
               aria-label="Account number"
             />
-            <input
-              value={form.account_name}
-              onChange={(e) => setForm({ ...form, account_name: e.target.value })}
-              placeholder="Account name (as on your bank)"
-              required
-              className={field}
-              aria-label="Account name"
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} placeholder="Your first name" required className={field} aria-label="First name" />
-              <input value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} placeholder="Your last name" required className={field} aria-label="Last name" />
-            </div>
+            {!direct && (
+              <>
+                <input
+                  value={form.account_name}
+                  onChange={(e) => setForm({ ...form, account_name: e.target.value })}
+                  placeholder="Account name (as on your bank)"
+                  required
+                  className={field}
+                  aria-label="Account name"
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} placeholder="Your first name" required className={field} aria-label="First name" />
+                  <input value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} placeholder="Your last name" required className={field} aria-label="Last name" />
+                </div>
+              </>
+            )}
             <div className="flex gap-2">
               <button type="submit" disabled={busy} className="flex-1 py-3 rounded-xl bg-[#087F5B] text-white text-sm font-bold disabled:opacity-60 cursor-pointer">
-                {busy ? "Saving…" : "Save bank details"}
+                {busy ? (direct ? "Checking with your bank…" : "Saving…") : "Save bank details"}
               </button>
-              {account && (
+              {account && (!direct || account.direct_ready) && (
                 <button type="button" onClick={() => setEditing(false)} className={`px-4 py-3 rounded-xl text-sm font-semibold cursor-pointer ${muted}`}>Cancel</button>
               )}
             </div>

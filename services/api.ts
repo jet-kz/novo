@@ -688,24 +688,25 @@ export const apiService = {
     return data;
   },
 
-  // 10.1 BACHS HOSTED CHECKOUT (/api/v1/payments/bachs). Amount always comes from the order on the server.
+  // 10.1 HOSTED CHECKOUT (/api/v1/payments/checkout) — Monnify (or Bachs), whichever the server uses.
+  // The amount always comes from the order on the server.
   /** Returns { checkout_url } to redirect to. Guests pass the guest_token from checkout. */
-  startBachsCheckout: (payload: { order_id: string; guest_token?: string }) =>
-    request<{ checkout_id: string; checkout_url: string; expires_at?: string }>(
-      "/payments/bachs/checkout",
+  startCheckout: (payload: { order_id: string; guest_token?: string }) =>
+    request<{ checkout_id: string; checkout_url: string; provider?: string }>(
+      "/payments/checkout",
       { method: "POST", body: JSON.stringify(payload) },
       "Couldn't start payment"
     ),
 
-  /** After returning from Bachs: records the payment if complete. Returns the order's payment_status. */
-  confirmBachsCheckout: (payload: { order_id: string; checkout_id?: string; guest_token?: string }) =>
+  /** After returning from the payment page: records the payment if complete. Returns the order's payment_status. */
+  confirmCheckout: (payload: { order_id: string; checkout_id?: string; guest_token?: string }) =>
     request<{ order_id: string; payment_status: string }>(
-      "/payments/bachs/confirm",
+      "/payments/confirm",
       { method: "POST", body: JSON.stringify(payload) },
       "Couldn't check payment"
     ),
 
-  // 10.1b PAYOUTS (/api/v1/payouts) — merchants & riders get paid through Bachs connected accounts.
+  // 10.1b PAYOUTS (/api/v1/payouts) — merchants & riders get paid to their bank accounts.
   getPayoutBanks: () => request<{ code: string; name: string }[]>("/payouts/banks", {}, "Could not load banks"),
   getMyPayouts: () => request<MyPayouts>("/payouts/me", {}, "Could not load your payouts"),
   savePayoutAccount: (payload: {
@@ -723,7 +724,10 @@ export const apiService = {
     request("/payouts/me/withdraw", { method: "POST", body: JSON.stringify(amount ? { amount } : {}) }, "Withdrawal failed"),
   getPayoutsOverview: () => request<PayoutsOverview>("/payouts/admin/overview", {}, "Could not load settlements"),
   settlePayee: (payload: { payee_type: "merchant" | "rider"; payee_id: string; amount: number; note?: string }) =>
-    request("/payouts/admin/settle", { method: "POST", body: JSON.stringify(payload) }, "Settlement failed"),
+    request<{ id: string; status: string }>("/payouts/admin/settle", { method: "POST", body: JSON.stringify(payload) }, "Settlement failed"),
+  /** Monnify payouts with 2FA on: the code Monnify emailed the account owner. */
+  authorizeSettlement: (id: string, otp: string) =>
+    request(`/payouts/admin/settlements/${encodeURIComponent(id)}/authorize`, { method: "POST", body: JSON.stringify({ otp }) }, "Could not authorize payout"),
 
   // 10.1c ADMIN CONSOLE (/api/v1/admin)
   adminOverview: () => request<any>("/admin/overview", {}, "Could not load overview"),
@@ -749,10 +753,10 @@ export const apiService = {
       "Could not load orders"
     ),
   adminOrder: (id: string) => request<any>(`/admin/orders/${encodeURIComponent(id)}`, {}, "Could not load order"),
-  /** method "bachs" sends the money back through Bachs; "manual" records a bank transfer an admin already made. */
+  /** method "online" sends the money back through the provider that took the payment; "manual" records a bank transfer an admin already made. */
   refundOrder: (
     id: string,
-    body: { method: "bachs" | "manual"; reason: string; bearer: string; amount?: number; charge_reference?: string; note?: string; reference?: string }
+    body: { method: "online" | "manual"; reason: string; bearer: string; amount?: number; charge_reference?: string; note?: string; reference?: string }
   ) =>
     request<any>(`/admin/orders/${encodeURIComponent(id)}/refund`, { method: "POST", body: JSON.stringify(body) }, "Could not refund"),
   refundOptions: () =>
