@@ -490,3 +490,13 @@ export interface AdminUserRow {
   email_verified: boolean;
   orders: number;
 }
+
+/** Merchant WhatsApp order alerts (GET /merchants/me/whatsapp). */
+export interface MerchantWhatsAppSettings {
+  /** False until the platform turns WhatsApp on. */
+  available: boolean;
+  connected: boolean;
+  /** Masked, e.g. "+234 801 ••• 5678". */
+  number: string | null;
+  alerts_on: boolean;
+}

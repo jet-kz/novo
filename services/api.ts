@@ -2,7 +2,7 @@ import {
   Store, Product, Order, OrderStatus, RiderProfile, PlatformAnalytics, Review,
   PlatformCategory, HomeCollection, MenuSection, AppNotification, PromoBanner,
   StorePromo, StorePromoRules, CatalogKind, CsvImportResult,
-  MyPayouts, PayoutAccountView, PayoutsOverview, AdminUserRow,
+  MyPayouts, PayoutAccountView, PayoutsOverview, AdminUserRow, MerchantWhatsAppSettings,
 } from "@/types";
 import { shrinkImageForUpload } from "@/utils/imageUpload";
 
@@ -268,6 +268,34 @@ export const apiService = {
     if (!res.ok) throw new Error(extractApiError(data, "Failed to register merchant"));
     return data;
   },
+
+  // WhatsApp order alerts for the signed-in merchant.
+  getMerchantWhatsApp: (token?: string) =>
+    request<MerchantWhatsAppSettings>("/merchants/me/whatsapp", { token }, "Couldn't load WhatsApp alerts"),
+
+  sendMerchantWhatsAppCode: (number: string, token?: string) =>
+    request<{ sent: boolean; number: string }>(
+      "/merchants/me/whatsapp/code",
+      { method: "POST", body: JSON.stringify({ number }), token },
+      "Couldn't send the code"
+    ),
+
+  verifyMerchantWhatsApp: (number: string, code: string, token?: string) =>
+    request<MerchantWhatsAppSettings>(
+      "/merchants/me/whatsapp/verify",
+      { method: "POST", body: JSON.stringify({ number, code }), token },
+      "Couldn't verify the code"
+    ),
+
+  setMerchantWhatsAppAlerts: (alerts_on: boolean, token?: string) =>
+    request<MerchantWhatsAppSettings>(
+      "/merchants/me/whatsapp",
+      { method: "PATCH", body: JSON.stringify({ alerts_on }), token },
+      "Couldn't update WhatsApp alerts"
+    ),
+
+  disconnectMerchantWhatsApp: (token?: string) =>
+    request<MerchantWhatsAppSettings>("/merchants/me/whatsapp", { method: "DELETE", token }, "Couldn't disconnect WhatsApp"),
 
   // 5. STORES MODULE (/api/v1/stores)
   getStores: async (token?: string): Promise<Store[]> => {

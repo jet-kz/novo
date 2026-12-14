@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { KeyRound } from "lucide-react";
 import { AlertSettings } from "@/components/notifications/AlertSettings";
+import { WhatsAppAlerts } from "@/components/notifications/WhatsAppAlerts";
 import { ThemeSwitcher } from "@/components/shared/ThemeToggle";
 
 export default function MerchantSettingsPage() {
@@ -20,6 +21,7 @@ export default function MerchantSettingsPage() {
           Turn these on for every phone or tablet you take orders on. New orders ring until someone taps them.
         </p>
         <AlertSettings ringLabel="new orders" />
+        <WhatsAppAlerts />
       </section>
 
       <section className="flex flex-col gap-3">
