@@ -42,6 +42,8 @@ export default function RootLayout({
   return (
     <html lang="en" className={jakarta.variable} suppressHydrationWarning>
       <head>
+        {/* Meta (WhatsApp/Facebook) domain verification for novong.com. Kept in <head> directly, not streamed metadata. */}
+        <meta name="facebook-domain-verification" content="f7jez2545l10m19kjbmih8ubtdy9yg" />
         {/* THEME_SCRIPT also adds the browser/status-bar colour tag (black in dark mode). */}
         {/* Apply the theme before first paint so dark mode never flashes white. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
