@@ -81,7 +81,7 @@ export function WhatsAppAlerts() {
       <Card
         icon={icon}
         title="WhatsApp alerts"
-        body="Coming soon: get every new order on WhatsApp too, with a button that opens it here."
+        body="Coming soon: get every new order on WhatsApp and accept, prepare and mark it ready right from the chat."
         action={<Badge>Soon</Badge>}
       />
     );
@@ -146,7 +146,7 @@ export function WhatsAppAlerts() {
         <Card
           icon={icon}
           title="WhatsApp alerts"
-          body="Get every new order on WhatsApp too, with a button that opens it here."
+          body="Get every new order on WhatsApp and accept, prepare and mark it ready right from the chat."
           action={
             <button
               onClick={() => setStep("number")}
