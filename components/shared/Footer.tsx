@@ -185,7 +185,7 @@ export function Footer() {
 
         {/* Bottom Copyright Bar */}
         <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-medium text-slate-400">
-          <p>© 2026 Novo Delivery Express. All rights reserved.</p>
+          <p>© 2026 Novong Limited. All rights reserved. Novo is operated by Novong Limited.</p>
           <div className="flex items-center gap-6">
             <span className="hover:text-white transition-colors cursor-pointer">Nigeria</span>
             <span className="hover:text-white transition-colors cursor-pointer">Novo Delivery Platform</span>

@@ -24,7 +24,7 @@ export default function PrivacyPage() {
         <h1 className="text-3xl font-black text-slate-900 dark:text-white">Privacy Policy</h1>
         <p className="text-xs text-slate-500">Last updated {UPDATED}</p>
         <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          Novo (novong.com) connects customers with stores and delivery riders. This policy explains what
+          Novo (novong.com) is operated by <strong>Novong Limited</strong>, a company registered in Nigeria. Novo connects customers with stores and delivery riders. This policy explains what
           information we collect when you use Novo, why, and the choices you have.
         </p>
       </header>
